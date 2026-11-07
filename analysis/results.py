@@ -799,29 +799,7 @@ plt.close(fig)
 # %% [markdown]
 # ## Iterating without structuring — N = 1–4
 #
-# With the structuring phase on, the extractor re-reads every whole document, so it can make up
-# for weaker summaries — one reason the sweep above is flat. Here R3Con answers from the
-# **summaries alone** (the "w/o structuring" ablation: CodeAct over the summaries, no structured
-# data) after N = 1–4 summary rounds, on Loong (context tiers 2–4), for Qwen3.5-35B-A3B and
-# Qwen3.5-4B.
-#
-# **How each answer was produced.** Round N's answer is the w/o-structuring ablation run over
-# round N's summaries. A round depends only on the previous round (the summary prompt does not
-# know how many rounds follow), so round k of a longer run is produced exactly like the final
-# round of a `summary_rounds = k` run. Each model therefore uses one chain per task
-# (`logs/r3con-rounds/`): an existing run supplies the rounds it already had (35B: its
-# `summary_rounds = 3` runs; 4B: its `summary_rounds = 2` runs), and a continuation of that run,
-# which names it in `continued_from`, supplies the later rounds.
-#
-# - **35B:** N = 1 and 3 come from the `summary_rounds = 3` runs, N = 4 from their continuation,
-#   and **N = 2 is the paper's own w/o-structuring result** (the ablation over the
-#   `summary_rounds = 2` runs, under `logs/r3con/`).
-# - **4B:** every N comes from one chain: the `summary_rounds = 2` runs (N = 1, 2) and their
-#   continuation (N = 3, 4).
-#
-# Paired: a model's row counts only tasks answered at every N (35B 1,277; 4B 1,276 — one 4B
-# round-3 answer timed out). Accuracy = fraction scoring 100. The last column is the full method
-# (with structuring) at the default N = 2, on the same Loong tiers.
+# Loong only: structuring is left out (answers come from the summaries alone) and N varies.
 
 # %%
 STUDY_MODELS = {report.PRIMARY_MODEL: "Qwen3.5-35B-A3B", "qwen3-5-4b": "Qwen3.5-4B"}
@@ -846,29 +824,9 @@ acc, se, n = report.round_accuracy(right)
 _full = {m: loong[(loong["source"] == "method") & (loong["method"] == GROUNDED_METHOD)
                   & (loong["variant"] == "default") & (loong["summary_rounds"] == GROUNDED_SR)
                   & (loong["model"] == m)] for m in STUDY_MODELS}
-_cols = [f"N={k}" for k in STUDY_NS] + [f"with structuring, N={GROUNDED_SR}"]
+_cols = [f"N={k}" for k in STUDY_NS] + [f"default (w/ structuring, N={GROUNDED_SR})"]
 _val = pd.DataFrame([[*acc.loc[m, STUDY_NS], report._se(_full[m])[1]] for m in STUDY_MODELS],
                     index=list(STUDY_MODELS.values()), columns=_cols)
 _err = pd.DataFrame([[*se.loc[m, STUDY_NS], report.se_em(_full[m])] for m in STUDY_MODELS],
                     index=list(STUDY_MODELS.values()), columns=_cols)
-print("paired tasks:", {STUDY_MODELS[m]: int(n[m]) for m in STUDY_MODELS},
-      "| full-method tasks:", {STUDY_MODELS[m]: len(_full[m]) for m in STUDY_MODELS})
 display(_pm_frame(_val, _err, lambda _col: _band_em))
-
-# %% [markdown]
-# **Paired tests.** For each pair of rounds: the tasks right only at the earlier N, only at the
-# later N, the accuracy change, and the exact McNemar p-value on those discordant tasks.
-
-# %%
-_pairs = report.round_pairs(right, [(1, 2), (2, 3), (3, 4), (1, 3), (1, 4)])
-_pairs["model"] = _pairs["model"].map(STUDY_MODELS)
-display(_pairs.set_index(["model", "pair"]).style.format(
-    {"Δ accuracy (pts)": "{:+.1f}", "McNemar p": "{:.3f}"}))
-
-# %% [markdown]
-# **Where iterating helps** — accuracy per N by reasoning category and by domain (same paired tasks).
-
-# %%
-for _col in ("task_name", "domain"):
-    _b = report.round_breakdown(right, _col).rename(index=STUDY_MODELS, level="model")
-    display(_b.style.format({k: "{:.1%}" for k in STUDY_NS}))
