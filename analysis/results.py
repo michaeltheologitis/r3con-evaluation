@@ -797,13 +797,13 @@ display(fig)
 plt.close(fig)
 
 # %% [markdown]
-# ## Iterating without structuring — N = 1–4
+# ## Iterating without structuring — N = 1–3
 #
 # Loong only: structuring is left out (answers come from the summaries alone) and N varies.
 
 # %%
 STUDY_MODELS = {report.PRIMARY_MODEL: "Qwen3.5-35B-A3B", "qwen3-5-4b": "Qwen3.5-4B"}
-STUDY_NS = [1, 2, 3, 4]
+STUDY_NS = [1, 2, 3]
 
 rounds = load.load_round_study()
 # The 35B's N = 2: the paper's w/o-structuring answers (the ablation over the sr=2 runs' summaries).

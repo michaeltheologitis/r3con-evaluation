@@ -104,11 +104,11 @@ The "w/o structuring" ablation (`scripts/r3con/ablation_nostruct.py`) adds a thi
 folder, `inference/codeact_ablation_nostruct/`, to the runs it is pointed at.
 
 `logs/r3con-rounds/` holds the summary-rounds study: the "w/o structuring" answers after
-N = 1–4 summary rounds on Loong (tiers 2–4), for Qwen3.5-35B-A3B and Qwen3.5-4B. Per task and
-model it is a chain of two run folders: an existing run, which supplies the rounds it already had,
-and a continuation of it (naming it in `continued_from`), which supplies the later rounds. Round N's
-answer is `inference/codeact_ablation_nostruct_rN/` in whichever folder computed that round. It is
-read only by the notebook's "Iterating without structuring" section.
+N = 1–3 summary rounds on Loong (tiers 2–4), for Qwen3.5-35B-A3B and Qwen3.5-4B. Round N's answer is
+`inference/codeact_ablation_nostruct_rN/`. The 35B's come from its `summary_rounds = 3` runs (N = 2
+is the paper's own w/o-structuring result, under `logs/r3con/`); the 4B's from its
+`summary_rounds = 2` runs plus, for N = 3, a continuation of each (naming it in `continued_from`).
+It is read only by the notebook's "Iterating without structuring" section.
 
 The Loong and CorpusQA runs ship stripped to what the analysis reads. The Dracula runs ship
 whole — every call, trace and transcript — one per method, since the point of that benchmark

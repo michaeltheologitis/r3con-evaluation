@@ -279,26 +279,34 @@ ROUND_COLUMNS = ["model", "task_id", "N", "status", "error_type", "score", "run"
 def load_round_study(root: Path | None = None) -> pd.DataFrame:
     """One row per (model, task, round N) answer of the summary-rounds study.
 
-    ``logs/r3con-rounds/`` holds, per task and model, a CHAIN of two run folders: a CONTINUED run,
-    which computed further summary rounds starting from its source's last stored round, and the
-    SOURCE run it names in ``continued_from``. A round depends only on the previous round, so round
-    k of the chain is produced exactly like the final round of a ``summary_rounds = k`` run. Round
-    N's answer is the no-structuring ablation over round N's summaries
-    (``inference/codeact_ablation_nostruct_rN/``), in whichever folder computed that round. Only
-    the latest continued run per (model, task) counts. Rounds are discovered, not hardcoded; a
-    failed answer is a row with ``status == "error"`` (its ``error.txt`` parsed to a class)."""
+    Round N's answer is the no-structuring ablation over round N's summaries
+    (``inference/codeact_ablation_nostruct_rN/``). Per task and model, ``logs/r3con-rounds/`` holds
+    either one run folder, when that run computed every round the study uses, or a CHAIN of two:
+    a CONTINUED run, which computed further rounds starting from its source's last stored round,
+    and the SOURCE run it names in ``continued_from``. A round depends only on the previous round,
+    so round k of a chain is produced exactly like the final round of a ``summary_rounds = k`` run.
+    The latest folder per (model, task) counts, a continued run before a plain one. Rounds are
+    discovered, not hardcoded; a failed answer is a row with ``status == "error"``."""
     root = root or paths.round_study_logs()
     if not root.is_dir():
         return pd.DataFrame(columns=ROUND_COLUMNS)
-    latest: dict[tuple, Path] = {}
+    plain: dict[tuple, Path] = {}
+    continued: dict[tuple, Path] = {}
     for d in sorted(p for p in root.iterdir() if p.is_dir()):   # by name = by time: the last wins
         m = _read_json(d / "manifest.json")
-        if m and m.get("continued_from"):
-            latest[(canonical_model((m.get("config") or {}).get("model")), m.get("task_id"))] = d
+        if not m:
+            continue
+        key = (canonical_model((m.get("config") or {}).get("model")), m.get("task_id"))
+        (continued if m.get("continued_from") else plain)[key] = d
     rows = []
-    for (model, task_id), cont in latest.items():
-        src = root / _read_json(cont / "manifest.json")["continued_from"]
-        for folder in (src, cont):
+    for key in sorted(set(plain) | set(continued)):
+        if key in continued:
+            cont = continued[key]
+            folders = [root / _read_json(cont / "manifest.json")["continued_from"], cont]
+        else:
+            folders = [plain[key]]
+        model, task_id = key
+        for folder in folders:
             inf = folder / "inference"
             for sdir in sorted(inf.iterdir()) if inf.is_dir() else []:
                 k = ROUND_STRATEGY.match(sdir.name)

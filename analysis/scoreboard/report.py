@@ -345,7 +345,7 @@ def build_corpusqa(baselines_root=None, method_root=None) -> pd.DataFrame:
 
 
 # ── The summary-rounds study (no structuring) ───────────────────────────────────────────────
-def round_study(rounds: pd.DataFrame, ns=(1, 2, 3, 4)) -> pd.DataFrame:
+def round_study(rounds: pd.DataFrame, ns=(1, 2, 3)) -> pd.DataFrame:
     """Task-level correctness, PAIRED: one row per (model, task_id) with a scored answer at EVERY
     round in ``ns``, one boolean column per N (True = the Loong perfect score). A task missing any
     round is dropped for that model, so all of a model's columns cover the same tasks."""
