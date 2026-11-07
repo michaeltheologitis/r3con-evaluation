@@ -31,8 +31,9 @@ COLUMNS = [
 
 # Directory names under `logs/` that are not a benchmark. R3Con's runs sit at `logs/r3con/`
 # beside the per-benchmark directories, and scanning it as a benchmark would invent one
-# baseline row per run folder. Skipped by name, in one place.
-NON_BENCHMARK_DIRS = frozenset({"r3con"})
+# baseline row per run folder; the summary-rounds study sits at `logs/r3con-rounds/` and is read
+# only by `load_round_study`. Skipped by name, in one place.
+NON_BENCHMARK_DIRS = frozenset({"r3con", "r3con-rounds"})
 
 _STAGES = ("summaries", "proposer", "extractor")   # shared by a run's downstream reasoners
 # Inference strategies are DISCOVERED per run-folder (each is an `inference/<strategy>/` dir),
@@ -268,6 +269,49 @@ def load_all(baselines_root: Path | None = None, method_root: Path | None = None
     return (df.sort_values("created", na_position="first", kind="stable")
               .drop_duplicates(subset=key, keep="last").reset_index(drop=True))
 
+
+
+# ── The summary-rounds study: no-structuring answers per round N ─────────────────────────────
+ROUND_STRATEGY = re.compile(r"^codeact_ablation_nostruct_r(\d+)$")
+ROUND_COLUMNS = ["model", "task_id", "N", "status", "error_type", "score", "run"]
+
+
+def load_round_study(root: Path | None = None) -> pd.DataFrame:
+    """One row per (model, task, round N) answer of the summary-rounds study.
+
+    ``logs/r3con-rounds/`` holds, per task and model, a CHAIN of two run folders: a CONTINUED run,
+    which computed further summary rounds starting from its source's last stored round, and the
+    SOURCE run it names in ``continued_from``. A round depends only on the previous round, so round
+    k of the chain is produced exactly like the final round of a ``summary_rounds = k`` run. Round
+    N's answer is the no-structuring ablation over round N's summaries
+    (``inference/codeact_ablation_nostruct_rN/``), in whichever folder computed that round. Only
+    the latest continued run per (model, task) counts. Rounds are discovered, not hardcoded; a
+    failed answer is a row with ``status == "error"`` (its ``error.txt`` parsed to a class)."""
+    root = root or paths.round_study_logs()
+    if not root.is_dir():
+        return pd.DataFrame(columns=ROUND_COLUMNS)
+    latest: dict[tuple, Path] = {}
+    for d in sorted(p for p in root.iterdir() if p.is_dir()):   # by name = by time: the last wins
+        m = _read_json(d / "manifest.json")
+        if m and m.get("continued_from"):
+            latest[(canonical_model((m.get("config") or {}).get("model")), m.get("task_id"))] = d
+    rows = []
+    for (model, task_id), cont in latest.items():
+        src = root / _read_json(cont / "manifest.json")["continued_from"]
+        for folder in (src, cont):
+            inf = folder / "inference"
+            for sdir in sorted(inf.iterdir()) if inf.is_dir() else []:
+                k = ROUND_STRATEGY.match(sdir.name)
+                if not k:
+                    continue
+                base = {"model": model, "task_id": task_id, "N": int(k.group(1)), "run": folder.name}
+                score = _read_json(sdir / "score.json")
+                if score is not None:
+                    rows.append({**base, "status": "ok", "error_type": None, "score": score.get("score")})
+                elif (sdir / "error.txt").is_file():
+                    rows.append({**base, "status": "error", "score": None,
+                                 "error_type": _parse_error_type((sdir / "error.txt").read_text(errors="replace"))})
+    return pd.DataFrame(rows, columns=ROUND_COLUMNS)
 
 # ── Method artifact sizes: how much the just-in-time pipeline compresses the task ────────────
 # Token counts come from the SERVED MODEL'S OWN TOKENIZER — exact, not estimated. `tokenizer.json`

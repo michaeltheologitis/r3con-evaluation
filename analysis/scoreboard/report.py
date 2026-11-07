@@ -12,6 +12,8 @@ ablation, thinking vs no-thinking, both strategies) each get their own row.
 """
 from __future__ import annotations
 
+import math
+
 import pandas as pd
 
 from scoreboard import load, meta, style
@@ -342,4 +344,53 @@ def build(baselines_root=None, method_root=None) -> pd.DataFrame:
 def build_corpusqa(baselines_root=None, method_root=None) -> pd.DataFrame:
     """The CorpusQA twin of :func:`build`."""
     return meta.attach_corpusqa_meta(load.load_all(baselines_root, method_root))
+
+
+# ── The summary-rounds study (no structuring) ───────────────────────────────────────────────
+def round_study(rounds: pd.DataFrame, ns=(1, 2, 3, 4)) -> pd.DataFrame:
+    """Task-level correctness, PAIRED: one row per (model, task_id) with a scored answer at EVERY
+    round in ``ns``, one boolean column per N (True = the Loong perfect score). A task missing any
+    round is dropped for that model, so all of a model's columns cover the same tasks."""
+    ok = rounds[(rounds["status"] == "ok") & rounds["N"].isin(ns)]
+    wide = ok.pivot_table(index=["model", "task_id"], columns="N", values="score", aggfunc="last")
+    wide = wide.reindex(columns=list(ns)).dropna()
+    return wide == PERFECT["loong"]
+
+
+def round_accuracy(right: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series]:
+    """(accuracy, binomial standard error, tasks) per model × N, from :func:`round_study`."""
+    acc = right.groupby(level="model").mean()
+    n = right.groupby(level="model").size()
+    se = (acc * (1 - acc)).div(n, axis=0) ** 0.5
+    return acc, se, n
+
+
+def _mcnemar_p(b10: int, b01: int) -> float:
+    """Exact two-sided McNemar p from the two discordant counts."""
+    n, k = b10 + b01, min(b10, b01)
+    return 1.0 if n == 0 else min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n)
+
+
+def round_pairs(right: pd.DataFrame, pairs) -> pd.DataFrame:
+    """Paired comparison of two rounds per model: tasks right only at the first / only at the
+    second, the accuracy change, and the exact McNemar p."""
+    rows = []
+    for model, g in right.groupby(level="model"):
+        for a, b in pairs:
+            b10 = int((g[a] & ~g[b]).sum())
+            b01 = int((~g[a] & g[b]).sum())
+            rows.append({"model": model, "pair": f"N={a} → N={b}", "right only before": b10,
+                         "right only after": b01, "Δ accuracy (pts)": 100 * (b01 - b10) / len(g),
+                         "McNemar p": _mcnemar_p(b10, b01)})
+    return pd.DataFrame(rows)
+
+
+def round_breakdown(right: pd.DataFrame, col: str) -> pd.DataFrame:
+    """Accuracy per N by a Loong metadata column (``task_name`` / ``domain``), per model, with the
+    number of tasks in each group."""
+    md = pd.DataFrame.from_dict(meta.loong_meta(), orient="index")[[col]]
+    r = right.reset_index().merge(md, left_on="task_id", right_index=True)
+    out = r.groupby(["model", col])[list(right.columns)].mean()
+    out["tasks"] = r.groupby(["model", col]).size()
+    return out
 

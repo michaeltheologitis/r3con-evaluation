@@ -20,8 +20,8 @@ evals/
   llm/                    LiteLLM seam + token accounting
   settings.py             model ids and paths
 scripts/                  log cleaners, and the method's run entry points
-logs.tar.zst              the runs behind the paper's numbers (stripped) and the Dracula
-                          case-study runs (full); unpack to logs/
+logs.tar.zst              the runs behind the paper's numbers (stripped), the summary-rounds
+                          study, and the Dracula case-study runs (full); unpack to logs/
 analysis/                 rebuilds the paper's tables and figures from logs/
 tests/
 ```
@@ -102,6 +102,13 @@ index in a sibling `_indices/`, reused across runs over the same documents.
 R3Con writes to `logs/r3con/`, one folder per task-run with every stage's intermediates.
 The "w/o structuring" ablation (`scripts/r3con/ablation_nostruct.py`) adds a third strategy
 folder, `inference/codeact_ablation_nostruct/`, to the runs it is pointed at.
+
+`logs/r3con-rounds/` holds the summary-rounds study: the "w/o structuring" answers after
+N = 1–4 summary rounds on Loong (tiers 2–4), for Qwen3.5-35B-A3B and Qwen3.5-4B. Per task and
+model it is a chain of two run folders: an existing run, which supplies the rounds it already had,
+and a continuation of it (naming it in `continued_from`), which supplies the later rounds. Round N's
+answer is `inference/codeact_ablation_nostruct_rN/` in whichever folder computed that round. It is
+read only by the notebook's "Iterating without structuring" section.
 
 The Loong and CorpusQA runs ship stripped to what the analysis reads. The Dracula runs ship
 whole — every call, trace and transcript — one per method, since the point of that benchmark

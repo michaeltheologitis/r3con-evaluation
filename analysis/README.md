@@ -22,6 +22,7 @@ results.py       the same notebook as a script (jupytext pair); the source we ed
 scoreboard/      the small library it imports
   paths.py       where the logs are
   load.py        logs -> one tidy row per inference (tokens, USD, score, errors, caps)
+                 + the summary-rounds study (logs/r3con-rounds/, one row per answer per N)
   meta.py        per-task benchmark metadata, from vendored snapshots
   report.py      rows -> scoreboards (DataFrames only)
   style.py       one display name / colour / marker per method
