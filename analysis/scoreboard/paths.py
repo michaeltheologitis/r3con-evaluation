@@ -5,6 +5,7 @@ Both sides of the comparison live in one tree, at the paths the runners write:
 - ``logs/{benchmark}/{baseline}/…`` — the baselines (``evals/baselines/_common.py``)
 - ``logs/r3con/<run-folder>/``      — R3Con (``evals/r3con/pipeline/settings.py``)
 - ``logs/r3con-rounds/<run-folder>/`` — the summary-rounds study (no-structuring answers per round)
+- ``logs/default-hparams/<benchmark>/<baseline>/`` — default-hyperparameter baseline validation runs
 
 So a baseline you re-run lands beside the shipped run rather than somewhere new, and the
 analysis picks it up with no configuration.
@@ -43,3 +44,9 @@ def round_study_logs() -> Path:
     """The summary-rounds study: no-structuring answers per round N, one chain of run folders
     per task and model (see :func:`scoreboard.load.load_round_study`)."""
     return logs_dir() / "r3con-rounds"
+
+
+def default_hparams_logs() -> Path:
+    """Default-hyperparameter baseline validation runs on CorpusQA financial_en
+    (see :func:`scoreboard.load.load_default_hparams`)."""
+    return logs_dir() / "default-hparams"

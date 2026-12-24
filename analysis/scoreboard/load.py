@@ -33,7 +33,7 @@ COLUMNS = [
 # beside the per-benchmark directories, and scanning it as a benchmark would invent one
 # baseline row per run folder; the summary-rounds study sits at `logs/r3con-rounds/` and is read
 # only by `load_round_study`. Skipped by name, in one place.
-NON_BENCHMARK_DIRS = frozenset({"r3con", "r3con-rounds"})
+NON_BENCHMARK_DIRS = frozenset({"r3con", "r3con-rounds", "default-hparams"})
 
 _STAGES = ("summaries", "proposer", "extractor")   # shared by a run's downstream reasoners
 # Inference strategies are DISCOVERED per run-folder (each is an `inference/<strategy>/` dir),
@@ -269,6 +269,11 @@ def load_all(baselines_root: Path | None = None, method_root: Path | None = None
     return (df.sort_values("created", na_position="first", kind="stable")
               .drop_duplicates(subset=key, keep="last").reset_index(drop=True))
 
+
+
+def load_default_hparams(root: Path | None = None) -> pd.DataFrame:
+    """Default-hyperparameter baseline runs (CorpusQA financial_en validation study)."""
+    return load_baselines(root or paths.default_hparams_logs())
 
 
 # ── The summary-rounds study: no-structuring answers per round N ─────────────────────────────

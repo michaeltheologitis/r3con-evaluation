@@ -837,3 +837,25 @@ fig.savefig(FIG_DIR / "rounds_ablation.pdf", bbox_inches="tight")
 fig.savefig(FIG_DIR / "rounds_ablation.png", dpi=300, bbox_inches="tight")
 display(fig)
 plt.close(fig)
+
+# %% [markdown]
+# # Default hyperparameters (CorpusQA financial_en)
+#
+# Validating our scaled hyperparameters against the original paper defaults on the 83 English
+# financial tasks of CorpusQA (`logs/default-hparams/`).
+
+# %%
+def_hp = load.load_default_hparams()
+_HP_METHODS = ["raptor", "hipporag", "readagent"]
+_hp_val, _hp_err = [], []
+for _m in _HP_METHODS:
+    _d = def_hp[def_hp["method"] == _m]
+    _tids = set(_d["task_id"])
+    _o = cq_real[(cq_real["method"] == _m) & (cq_real["variant"] == "default")
+                 & (cq_real["task_id"].isin(_tids))]
+    _hp_val.append({"Default Hyperparams": report._se(_d)[0], "Our Hyperparams": report._se(_o)[0]})
+    _hp_err.append({"Default Hyperparams": report.se_em(_d), "Our Hyperparams": report.se_em(_o)})
+_hp_idx = [style.name(m) for m in _HP_METHODS]
+display(_pm_frame(pd.DataFrame(_hp_val, index=_hp_idx),
+                  pd.DataFrame(_hp_err, index=_hp_idx),
+                  lambda _col: _band_acc))
