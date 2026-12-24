@@ -731,73 +731,7 @@ dist = pd.DataFrame(_dist_rows, index=pd.MultiIndex.from_tuples(_dist_idx)).rena
 dist.style.format("{:.1f}×", na_rep="–")
 
 # %% [markdown]
-# # Summary rounds (N)
-#
-# Sweeping `summary_rounds` from 0 to 3. N = 0 is the no-relevance ablation; the dashed line is the
-# pinned default N = 2.
-
-# %%
-FIG_DIR = paths.FIGURES_DIR / "cross"
-FIG_DIR.mkdir(parents=True, exist_ok=True)
-
-_SR_BENCH = [("CorpusQA", cq_real, 0), ("Loong", loong_real, 1)]
-_SR_STYLE = {"CorpusQA": (BENCH_COLOR["CorpusQA"], "o"), "Loong": (BENCH_COLOR["Loong"], "s")}
-_SR_VALUES = [0, 1, 2, 3]
-
-_sr_data = {}
-for _name, _df, _si in _SR_BENCH:
-    _acc, _usd, _ns = [], [], []
-    for _sr in _SR_VALUES:
-        _g = _df[(_df["source"] == "method") & (_df["method"] == GROUNDED_METHOD)
-                 & (_df["variant"] == "default") & (_df["summary_rounds"] == _sr)
-                 & (_df["model"] == report.PRIMARY_MODEL)]
-        _acc.append(report._se(_g)[_si] * 100 if len(_g) else float("nan"))
-        _usd.append(_g.loc[_g["status"] == "ok", "usd"].sum() if len(_g) else float("nan"))
-        _ns.append(len(_g))
-    _sr_data[_name] = {"acc": _acc, "usd": _usd, "n": _ns}
-
-sr_table = pd.DataFrame(
-    {(_name, lbl): _sr_data[_name][key] for _name, _, _ in _SR_BENCH
-     for lbl, key in (("Accuracy %", "acc"), ("Total $", "usd"), ("tasks", "n"))},
-    index=pd.Index(_SR_VALUES, name="N"))
-display(sr_table.style.format({c: ("{:,.0f}" if c[1] == "tasks" else "{:,.2f}")
-                               for c in sr_table.columns}))
-
-fig, (axA, axC) = plt.subplots(1, 2, figsize=(6.6, 2.15))
-for _ax, _key, _ylab in [(axA, "acc", "Accuracy (%)"), (axC, "usd", "Total Cost ($)")]:
-    for _name, _, _ in _SR_BENCH:
-        _c, _mk = _SR_STYLE[_name]
-        _ax.plot(_SR_VALUES, _sr_data[_name][_key], marker=_mk, color=_c, markeredgecolor="black",
-                 markeredgewidth=0.4, markersize=6, linewidth=1.8, label=_name, zorder=3)
-    _ax.axvline(GROUNDED_SR, color="#9a9a9a", ls="--", lw=0.9, zorder=1)
-    _ax.set_xlabel("Rounds (N)", fontsize=11)
-    _ax.set_ylabel(_ylab, fontsize=11)
-    _ax.set_xticks(_SR_VALUES)
-    _ax.set_xlim(-0.35, 3.35)
-    _ax.tick_params(labelsize=9.5)
-    _ax.grid(True, ls=":", alpha=0.4, zorder=0)
-for _name, _, _ in _SR_BENCH:
-    _c, _ = _SR_STYLE[_name]
-    _vals = _sr_data[_name]["acc"]
-    _best = max(range(len(_vals)), key=lambda i: _vals[i])
-    for _i, _v in enumerate(_vals):
-        axA.annotate(f"{_v:.1f}", (_SR_VALUES[_i], _v), textcoords="offset points", xytext=(0, 7),
-                     ha="center", fontsize=8, color=_c,
-                     fontweight="bold" if _i == _best else "normal", zorder=4)
-axA.set_yticks([20, 40, 60, 80])
-axA.set_ylim(15, 85)
-axC.yaxis.set_major_formatter(FuncFormatter(_kdollar))
-
-fig.tight_layout()
-fig.legend(*axA.get_legend_handles_labels(), loc="lower center", bbox_to_anchor=(0.55, 1.0),
-           ncol=2, fontsize=9.5, frameon=True, framealpha=0.9, handletextpad=0.5, columnspacing=1.6)
-fig.savefig(FIG_DIR / "summary_rounds.pdf", bbox_inches="tight")
-fig.savefig(FIG_DIR / "summary_rounds.png", dpi=300, bbox_inches="tight")
-display(fig)
-plt.close(fig)
-
-# %% [markdown]
-# ## Iterating without structuring — N = 1–3
+# # Iterating without structuring — N = 1–3
 #
 # Loong only: structuring is left out (answers come from the summaries alone) and N varies.
 
@@ -830,3 +764,76 @@ _val = pd.DataFrame([[*acc.loc[m, STUDY_NS], report._se(_full[m])[1]] for m in S
 _err = pd.DataFrame([[*se.loc[m, STUDY_NS], report.se_em(_full[m])] for m in STUDY_MODELS],
                     index=list(STUDY_MODELS.values()), columns=_cols)
 display(_pm_frame(_val, _err, lambda _col: _band_em))
+
+# %%
+from matplotlib.offsetbox import AnnotationBbox, HPacker, TextArea
+
+FIG_DIR = paths.FIGURES_DIR / "cross"
+FIG_DIR.mkdir(parents=True, exist_ok=True)
+
+_ROUND_SERIES = [
+    ("qwen3-5-4b",         "Qwen3.5-4B",      style.GROUNDED_COLOR, "s", -1),
+    (report.PRIMARY_MODEL, "Qwen3.5-35B-A3B", "#1f4e79",            "o", +1),
+]
+_GAIN_GREEN = "#1e7e34"
+
+
+def _add_score_label(ax, x, y, val, err, *, va="bottom", main_size=8.4, sub_size=5.4, pad_pts=2.8):
+    t_main = TextArea(f"{val:.1f}", textprops=dict(fontsize=main_size, color="black", fontweight="normal"))
+    t_sub = TextArea(f"±{err:.1f}", textprops=dict(fontsize=sub_size, color="black", fontweight="normal"))
+    box = HPacker(children=[t_main, t_sub], align="bottom", pad=0, sep=0.6)
+    ax.add_artist(AnnotationBbox(
+        box, (x, y),
+        xybox=(0, pad_pts if va == "bottom" else -pad_pts),
+        xycoords="data", boxcoords="offset points",
+        box_alignment=(0.5, 0.0 if va == "bottom" else 1.0),
+        frameon=False, pad=0, zorder=5,
+    ))
+
+
+fig, ax = plt.subplots(figsize=(3.65, 1.92))
+handles = []
+_ns = np.array(STUDY_NS)
+for _m, _label, _color, _mk, _side in _ROUND_SERIES:
+    _acc = acc.loc[_m, STUDY_NS].to_numpy(dtype=float) * 100
+    _se = se.loc[_m, STUDY_NS].to_numpy(dtype=float) * 100
+    ax.errorbar(
+        _ns, _acc, yerr=_se,
+        color=_color, marker=_mk, markersize=5.8,
+        markeredgecolor="black", markeredgewidth=0.45,
+        linewidth=1.9, elinewidth=0.95, capsize=2.8, capthick=0.95,
+        zorder=3,
+    )
+    handles.append(Line2D([], [], color=_color, marker=_mk, markersize=5.8,
+                          markeredgecolor="black", markeredgewidth=0.45, linewidth=1.9, label=_label))
+    for _x, _y, _e in zip(_ns, _acc, _se):
+        _above = (_side > 0) or (_x == 1)
+        _add_score_label(ax, _x, _y + _e if _above else _y - _e, _y, _e,
+                         va="bottom" if _above else "top")
+    for _i in range(len(_ns) - 1):
+        _xm = 0.5 * (_ns[_i] + _ns[_i + 1])
+        _ym = 0.5 * (_acc[_i] + _acc[_i + 1])
+        _jump = round(_acc[_i + 1], 1) - round(_acc[_i], 1)
+        ax.text(
+            _xm, _ym, f"+{_jump:.1f}",
+            ha="center", va="center",
+            fontsize=7.5, color=_GAIN_GREEN, fontweight="normal",
+            bbox=dict(boxstyle="round,pad=0.16", facecolor="white", edgecolor=_color, linewidth=0.75, alpha=1.0),
+            zorder=5,
+        )
+
+ax.set_xlabel("Rounds ($N$)", fontsize=9.6)
+ax.set_ylabel("Accuracy (%)", fontsize=9.6)
+ax.set_xticks(STUDY_NS)
+ax.set_xlim(0.65, 3.35)
+ax.set_yticks([20, 25, 30, 35, 40])
+ax.set_ylim(18.6, 41.8)
+ax.tick_params(labelsize=9)
+ax.grid(True, ls=":", alpha=0.4, zorder=0)
+ax.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 1.03), ncol=2,
+          fontsize=8.5, frameon=True, framealpha=0.95, handletextpad=0.45, columnspacing=1.0)
+fig.tight_layout()
+fig.savefig(FIG_DIR / "rounds_ablation.pdf", bbox_inches="tight")
+fig.savefig(FIG_DIR / "rounds_ablation.png", dpi=300, bbox_inches="tight")
+display(fig)
+plt.close(fig)
