@@ -1,0 +1,45 @@
+MIT License
+
+Copyright (c) 2026 Anonymous Authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+This license covers the code written for this repository: the harness, the
+benchmark loaders and judges, the baseline connectors, the runners, the scripts
+and the tests. It does not cover third-party source redistributed here, which
+stays under its own authors' terms. That source lives in two places:
+
+- `evals/baselines/*/upstream/` — each baseline's vendored upstream. That
+  baseline's PROVENANCE.md records the source, the pinned commit and the
+  license, and where upstream ships a LICENSE file it is kept next to the code
+  (`hipporag/upstream/LICENSE`, `raptor/upstream/LICENSE.txt`).
+- `evals/r3con/pipeline/runtime/python_executor.py` — vendored from
+  huggingface/smolagents (Copyright 2024 The HuggingFace Inc. team), which is
+  outside `evals/baselines/` because `evals/r3con/` is the method under
+  evaluation rather than a baseline. Its own provenance and edits are recorded
+  in its file header.
+
+Two of those files are Apache-2.0 — the executor above and
+`evals/baselines/memagent/upstream/quickstart.py` (Copyright 2025 Bytedance Ltd.
+and/or its affiliates). Both keep their upstream Apache-2.0 headers, and a copy
+of the Apache License, Version 2.0 is included at `LICENSES/Apache-2.0.txt`.
+
+THIRD_PARTY.md is the repo-level inventory of everything vendored or depended on.
