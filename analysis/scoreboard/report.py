@@ -42,20 +42,17 @@ DEFAULT_METHOD = "grounded-codeact"
 DEFAULT_SR = 2
 
 # ── Error and cap counting ────────────────────────────────────────────────────────────
-# The ⁺all view re-scores genuine PREDICTION FAILURES at the benchmark's WORST value, Two kinds fold in:
+# The ⁺all view re-scores every FAILURE at the benchmark's WORST value so all methods share
+# the exact same fixed task denominator (329 on CorpusQA, 1,277 on Loong sets 2–4):
 #   1. capped agentic runs — codeact `max_steps_error` / rlm `max_iterations` (the `capped`
 #      column, from the manifest trace) re-scored within the scored set, BOTH benchmarks. Only
 #      the baselines write a trace, so R3Con's runs are never cap-folded.
-#   2. error rows — folded into the denominator at worst:
-#        loong    → only ContextWindowExceededError (FAILURE_ERROR_TYPES); a Timeout or
-#                   RuntimeError is infrastructure noise — reported, but NOT folded.
-#        corpusqa → EVERY error counts wrong (0/1: any failure is unambiguously a miss).
+#   2. error rows — EVERY error (context-window, timeout, child crash, generation error) is
+#      folded into the denominator at worst on BOTH CorpusQA and Loong.
 # WORST = the benchmark floor an empty answer earns (loong judge `_WORST_SCORE` = 1; the 0/1
 # label judges = 0). PERFECT = the top of the scale (loong 100; the 0/1 benchmarks 1).
 FAILURE_ERROR_TYPES = frozenset({"ContextWindowExceededError"})
-# A 0/1 accuracy benchmark folds EVERY error as wrong (any failure is a miss); Loong (1-100)
-# folds only context-window errors.
-EVERY_ERROR_BENCHMARKS = frozenset({"corpusqa"})
+EVERY_ERROR_BENCHMARKS = frozenset({"corpusqa", "loong"})
 WORST = {"loong": 1.0, "corpusqa": 0.0}
 PERFECT = {"loong": 100.0, "corpusqa": 1.0}
 

@@ -62,7 +62,8 @@ def _kdollar(v, _):
 # # Loong
 #
 # Long-context multi-doc QA. **S** = average judge score (1–100); **Accuracy** = exact-match rate,
-# the fraction scoring 100. Context tiers 2–4; the 10–50K tier is excluded.
+# the fraction scoring 100. Accuracy counts every failure — error or step-cap — as a miss.
+# Context tiers 2–4; the 10–50K tier is excluded.
 
 # %%
 loong = report.add_labels(report.build().query("benchmark == 'loong'"))
